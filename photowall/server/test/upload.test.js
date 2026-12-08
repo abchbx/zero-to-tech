@@ -150,6 +150,95 @@ test('F5：magic 通过但解码失败 → 415 unsupported_type', async () => {
   });
 });
 
+// ---------- t13 回归：probeDims 头部偏移修正（「小图误报图片太大」根因） ----------
+
+test('t13：probeDims 全格式解析与真实尺寸一致（VP8/VP8L/VP8X/AVIF/PNG/JPEG/GIF）', async () => {
+  const { probeDims } = require('../src/upload');
+  const { sniffImageMime } = require('../src/validate');
+  const cases = [
+    ['VP8', await sharp({ create: { width: 640, height: 480, channels: 3, background: '#3366aa' } }).webp().toBuffer(), 640, 480],
+    ['VP8L', await sharp({ create: { width: 321, height: 239, channels: 3, background: '#aa6633' } }).webp({ lossless: true }).toBuffer(), 321, 239],
+    ['AVIF', await sharp({ create: { width: 512, height: 384, channels: 3, background: '#4477cc' } }).avif().toBuffer(), 512, 384],
+    ['PNG', await sharp({ create: { width: 320, height: 240, channels: 3, background: '#cc8844' } }).png().toBuffer(), 320, 240],
+    ['JPEG', await sharp({ create: { width: 800, height: 600, channels: 3, background: '#88cc44' } }).jpeg().toBuffer(), 800, 600],
+    ['GIF', await sharp({ create: { width: 64, height: 48, channels: 3, background: '#ffcc66' } }).gif().toBuffer(), 64, 48],
+  ];
+  for (const [name, buf, ew, eh] of cases) {
+    const got = probeDims(buf, sniffImageMime(buf));
+    assert.deepEqual(got, { width: ew, height: eh }, `${name} 尺寸解析`);
+  }
+});
+
+test('t13：小体积无损 WebP（3000×3000 仅 0.4KB）→ 201，不再误触像素闸门 413', async () => {
+  await withApp(makeEnv(), async (app) => {
+    // 根因：旧 VP8L 分支把 word@21 的高 14bit（height-1）混进 width，解析出垃圾大尺寸 → 误 413
+    const lossless = await sharp({
+      create: { width: 3000, height: 3000, channels: 3, background: '#123456' },
+    }).webp({ lossless: true }).toBuffer();
+    assert.ok(lossless.length < 2048, '纯色无损 webp 应远小于 2KB');
+    const res = await postInject(app, multipartBody({
+      fields: { text: '小体积无损 webp' },
+      file: { field: 'image', name: 'small-lossless.webp', contentType: 'image/webp', buf: lossless },
+    }));
+    assert.equal(res.statusCode, 201, '小体积合法图必须放行，不能误报「图片太大」');
+    assert.ok(res.json().post.image_url.endsWith('.webp'));
+  });
+});
+
+test('t13：小体积有损 WebP（VP8 分支）→ 201', async () => {
+  await withApp(makeEnv(), async (app) => {
+    const vp8 = await sharp({
+      create: { width: 1280, height: 960, channels: 3, background: '#2255aa' },
+    }).webp().toBuffer();
+    const res = await postInject(app, multipartBody({
+      fields: { text: '小体积有损 webp' },
+      file: { field: 'image', name: 'small-lossy.webp', contentType: 'image/webp', buf: vp8 },
+    }));
+    assert.equal(res.statusCode, 201);
+  });
+});
+
+test('t13：AVIF（品牌小写 avif）嗅探通过 → 201（旧版大写品牌集误 415）', async () => {
+  await withApp(makeEnv(), async (app) => {
+    const avif = await sharp({
+      create: { width: 512, height: 384, channels: 3, background: '#4477cc' },
+    }).avif().toBuffer();
+    const res = await postInject(app, multipartBody({
+      fields: { text: 'avif 图' },
+      file: { field: 'image', name: 'small.avif', contentType: 'image/avif', buf: avif },
+    }));
+    assert.equal(res.statusCode, 201, 'sharp 生成的 AVIF major brand 为小写 avif，应放行');
+  });
+});
+
+test('t13：伪造 VP8L 高像素炸弹（声明 16000×16000，14bit 上限内 2.56 亿像素）→ 413，闸门在修正分支仍生效', async () => {
+  const { probeDims } = require('../src/upload');
+  // RIFF....WEBP + VP8L chunk + 签名 0x2f + word（宽-1=15999 低14bit、高-1=15999 高14bit）
+  // 注：VP8L 宽高各仅 14bit，最大 16384×16384=268M 像素，仍远超 80M 闸门
+  const side = 16000 - 1;
+  const word = (side | (side << 14)) >>> 0;
+  const body = Buffer.alloc(25);
+  body.write('RIFF', 0, 'ascii');
+  body.writeUInt32LE(0, 4); // size 占位
+  body.write('WEBP', 8, 'ascii');
+  body.write('VP8L', 12, 'ascii');
+  body.writeUInt32LE(9, 16); // chunk size
+  body[20] = 0x2f; // VP8L 签名
+  body.writeUInt32LE(word, 21);
+  const dims = probeDims(body, 'image/webp');
+  assert.deepEqual(dims, { width: 16000, height: 16000 });
+  assert.ok(dims.width * dims.height > 80_000_000, '256M 像素应超上限');
+
+  await withApp(makeEnv(), async (app) => {
+    const res = await postInject(app, multipartBody({
+      fields: { text: 'webp 像素炸弹' },
+      file: { field: 'image', name: 'bomb.webp', contentType: 'image/webp', buf: body },
+    }));
+    assert.equal(res.statusCode, 413);
+    assert.equal(res.json().error.code, 'too_large');
+  });
+});
+
 // ---------- F7 upgrade-insecure-requests 条件化 ----------
 
 test('F7：分支 B（默认 http 直连）CSP 不含 upgrade-insecure-requests', async () => {

@@ -55,8 +55,10 @@ function probeDims(buf, mime) {
     }
     case 'image/webp': {
       const fourCC = buf.toString('ascii', 12, 16);
+      // RIFF 头 12B（'RIFF'+size+'WEBP'），chunk 头 8B（fourCC+chunkSize），chunk 数据自 20 起
       if (fourCC === 'VP8 ') {
         if (buf.length < 30) return null;
+        // VP8 帧：3B frame tag + 3B start code(9d 01 2a)@23-25 + 宽 LE16@26-27 + 高 LE16@28-29
         return {
           width: buf.readUInt16LE(26) & 0x3fff,
           height: buf.readUInt16LE(28) & 0x3fff,
@@ -64,27 +66,30 @@ function probeDims(buf, mime) {
       }
       if (fourCC === 'VP8L') {
         if (buf.length < 25) return null;
-        const b = buf;
-        const w = 1 + (((b[21] & 0x3f) | ((b[22] & 0x3f) << 8) | ((b[23] & 0xf) << 14)) >>> 0);
-        const h = 1 + ((((b[23] >> 4) | (b[24] << 4) | (b[25] << 10)) & 0x3fff) >>> 0);
-        return { width: w, height: h };
+        // VP8L：1B 签名 0x2f@20 + LE32@21（低 14bit=宽-1，高 14bit=高-1）
+        const word = buf.readUInt32LE(21);
+        return {
+          width: 1 + (word & 0x3fff),
+          height: 1 + ((word >>> 14) & 0x3fff),
+        };
       }
       if (fourCC === 'VP8X') {
         if (buf.length < 30) return null;
-        const w = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
-        const h = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+        // VP8X：1B flags@20 + 3B reserved@21-23 + 画布宽-1 LE24@24-26 + 高-1 LE24@27-29
+        const b = buf;
+        const w = 1 + ((b[24] | (b[25] << 8) | (b[26] << 16)) >>> 0);
+        const h = 1 + ((b[27] | (b[28] << 8) | (b[29] << 16)) >>> 0);
         return { width: w, height: h };
       }
       return null;
     }
     case 'image/avif':
     case 'image/heif': {
-      // ISOBMFF：在前 64KB 内找 ispe box，取其声明宽高（容器 box 跳过仅扫一层）
+      // ISOBMFF：定位 'ispe' fourcc（box 起点 = off-4），宽/高在 box 头 8B 之后
       const scanLen = Math.min(buf.length, 64 * 1024);
-      for (let off = 4; off + 20 < scanLen; off += 1) {
+      for (let off = 4; off + 12 < scanLen; off += 1) {
         if (buf.toString('ascii', off, off + 4) !== 'ispe') continue;
-        // box 头 8B（size+type）+ version/flags 4B + 宽 4B + 高 4B
-        if (off + 20 > scanLen) return null;
+        // fourcc@off → version/flags@off+4 → 宽@off+8 → 高@off+12
         return { width: buf.readUInt32BE(off + 8), height: buf.readUInt32BE(off + 12) };
       }
       return null;

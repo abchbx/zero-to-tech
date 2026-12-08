@@ -60,7 +60,8 @@ function asciiAt(buf, offset, word) {
   return true;
 }
 
-/** RIFF 容器内 FourCC（WebP/AVIF 共用 RIFF....WEBP/ftyp 结构） */
+/** RIFF 容器内 FourCC（WebP/AVIF 共用 RIFF....WEBP/ftyp 结构）。
+ *  品牌大小写按规范惯例：WebP 品牌大写（WEBP/VP8），AVIF/HEIC 实际文件多为小写（avif/mif1），统一大写归一比较。 */
 const RIFF_BRANDS = new Set(['AVIF', 'AVIS', 'HEIC', 'HEIX', 'MIF1', 'HEVC', 'HEIN']);
 
 /**
@@ -75,7 +76,7 @@ function sniffImageMime(buf) {
   if (asciiAt(buf, 0, 'GIF8')) return 'image/gif'; // GIF87a/GIF89a
   if (asciiAt(buf, 0, 'RIFF') && asciiAt(buf, 8, 'WEBP')) return 'image/webp'; // WebP
   if (asciiAt(buf, 4, 'ftyp')) {
-    const brand = buf.slice(8, 12).toString('latin1');
+    const brand = buf.slice(8, 12).toString('latin1').toUpperCase();
     if (RIFF_BRANDS.has(brand)) return 'image/avif';
   }
   return null;
