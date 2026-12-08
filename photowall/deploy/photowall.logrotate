@@ -1,0 +1,9 @@
+# /etc/logrotate.d/photowall — photowall 访问日志轮转（journald 主力日志由 systemd 自动轮转）
+/var/log/photowall/*.log {
+	weekly
+	rotate 8
+	compress
+	missingok
+	notifempty
+	copytruncate
+}

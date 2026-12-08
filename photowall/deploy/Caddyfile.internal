@@ -1,0 +1,16 @@
+# Caddyfile.internal — 分支 B（仅内网）profile
+#
+# 分支 B 默认不启用 Caddy：应用只监听 127.0.0.1:3000，无任何公网监听。
+# 本文件仅用于：内网调试时在本机起一个 Caddy 做本地反代（可选）。
+# 部署脚本在分支 B 下不会加载本文件到生产路径做监听动作。
+
+{
+	# 内网调试用：仅本机回环访问
+	admin localhost:2999
+}
+
+# 仅当需要在内网经 Caddy 访问时手工启用（默认整段注释）：
+# localhost:8080 {
+# 	encode zstd gzip
+# 	reverse_proxy 127.0.0.1:3000
+# }

@@ -1,0 +1,51 @@
+# Caddyfile.caddy — 分支 A 子方案 2：Caddy 接管 80/443（停用 nginx）
+#
+# 适用：人工确认允许停用 nginx 占位页时。
+# deploy.sh --branch a --front caddy 会：停用 /etc/nginx/sites-enabled/default
+#（移为 .bak，可回滚）并 reload nginx，然后本配置接管 80/443。
+# ACME HTTP-01 由 Caddy 自身在 80 完成，无需 nginx 配合。
+#
+# __DOMAIN__ 由 deploy.sh 替换。
+
+{
+	# 自动 HTTPS：HTTP-01 + TLS-ALPN-01 双通道
+	email ops@__DOMAIN__
+}
+
+__DOMAIN__ {
+	# 80 → 443 跳转 + ACME 挑战
+	redir / https://{host}{uri} 308
+
+	# 仅 443 生效块
+	# F6：透传真实客户端 IP（XFF 首跳），app 侧 PHOTOWALL_TRUST_PROXY=true 时限流键取真实 IP
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy interest-cohort=()
+		Cross-Origin-Opener-Policy same-origin
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
+	rate_limit {
+		zone static_v1 {
+			key {remote_host}
+			events 20
+			window 1m
+		}
+	}
+
+	log {
+		output file /var/log/photowall/caddy-access.log {
+			roll_size 50MiB
+			roll_keep 10
+		}
+		format filter {
+			replace "{query}" "?"
+		}
+	}
+}

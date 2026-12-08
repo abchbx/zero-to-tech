@@ -1,0 +1,47 @@
+[Unit]
+Description=photowall - anonymous photo/text submission wall (Fastify)
+Documentation=file:///opt/photowall/docs/plan.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=photowall
+Group=photowall
+WorkingDirectory=/opt/photowall/current/server
+# @NODE_BIN@ 由 deploy.sh 替换为绝对 node 路径
+ExecStart=@NODE_BIN@ src/index.js
+Restart=always
+RestartSec=3
+
+# 环境变量（无凭据类；PHOTOWALL_BIND=127.0.0.1 强制仅回环监听）
+EnvironmentFile=/etc/photowall/env
+
+# 日志：journald 主力；访问日志由应用写 /var/log/photowall/
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=photowall
+
+# --- systemd 沙箱加固 ---
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+MemoryDenyWriteExecute=false
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RemoveIPC=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+ReadWritePaths=/var/lib/photowall /var/log/photowall /tmp
+
+[Install]
+WantedBy=multi-user.target

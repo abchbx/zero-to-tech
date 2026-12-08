@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图文投稿墙 - 匿名投稿与浏览</title>
+  <meta name="description" content="无需登录的图文投稿墙：匿名上传图片与文字，即时浏览全部投稿。">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+
+  <header class="site-header">
+    <h1>图文投稿墙</h1>
+    <p class="site-subtitle">匿名投稿 · 人人可看</p>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <!-- ============ 投稿表单 ============ -->
+    <section class="panel" id="submit-section" aria-labelledby="submit-heading">
+      <h2 id="submit-heading">我要投稿</h2>
+      <p class="panel-hint">内容（必填，最多 500 字）；标题可选；图片可选，支持 JPG / PNG / WebP / GIF，单张不超过 10 MB。</p>
+
+      <form id="post-form" novalidate>
+        <div class="field">
+          <label for="post-title">标题（可选）</label>
+          <input type="text" id="post-title" name="title" maxlength="100"
+                 aria-describedby="title-help title-error" autocomplete="off">
+          <p id="title-help" class="field-help">最多 100 字，留空则不显示标题。</p>
+          <p id="title-error" class="field-error" aria-hidden="true"></p>
+        </div>
+
+        <div class="field">
+          <label for="post-text">内容（必填）</label>
+          <textarea id="post-text" name="text" rows="4" maxlength="500"
+                    aria-describedby="text-help text-error char-count"
+                    enterkeyhint="done"></textarea>
+          <p id="text-help" class="field-help">最多 500 字。</p>
+          <p id="text-error" class="field-error" aria-hidden="true"></p>
+          <p id="char-count" class="char-count">0 / 500</p>
+        </div>
+
+        <div class="field">
+          <label for="post-file">图片（可选）</label>
+          <input type="file" id="post-file" name="image"
+                 accept="image/jpeg,image/png,image/webp,image/gif"
+                 class="visually-hidden"
+                 aria-describedby="file-help file-error">
+          <label class="dropzone" for="post-file" id="dropzone">
+            <span class="dropzone__icon" aria-hidden="true">🖼</span>
+            <span class="dropzone__text">点击选择图片，或将图片拖拽到此处，也可在页面中直接 Ctrl/⌘+V 粘贴</span>
+          </label>
+          <p id="file-help" class="field-help">JPG / PNG / WebP / GIF，单张不超过 10 MB。图片仅用于展示，处理后才会保存。</p>
+          <p id="file-error" class="field-error" aria-hidden="true"></p>
+
+          <figure id="preview-figure" class="preview" hidden>
+            <img id="preview-img" alt="待上传图片预览">
+            <figcaption id="preview-name" class="preview__name"></figcaption>
+            <button type="button" id="preview-remove" class="preview__remove">移除图片</button>
+          </figure>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="submit-btn" class="btn btn--primary">匿名投稿</button>
+        </div>
+
+        <!-- polite 结果播报（表单 AJAX 结果） -->
+        <p id="form-status" class="form-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <!-- ============ 投稿墙 ============ -->
+    <section class="panel" id="feed-section" aria-labelledby="feed-heading">
+      <h2 id="feed-heading">投稿墙</h2>
+
+      <!-- polite 加载状态播报 -->
+      <p id="feed-status" class="feed-status" role="status" aria-live="polite"></p>
+      <!-- assertive 关键播报（离线/严重错误） -->
+      <p id="critical-announcer" class="visually-hidden" role="alert" aria-live="assertive"></p>
+
+      <ul id="post-list" class="post-list" aria-label="投稿列表"></ul>
+
+      <!-- 初始加载骨架（真实语义元素占位） -->
+      <ul id="skeleton-list" class="post-list" aria-hidden="true"></ul>
+
+      <!-- 空状态 -->
+      <div id="feed-empty" class="empty-state" hidden>
+        <p>还没有投稿，来做第一个投稿的人吧。</p>
+      </div>
+
+      <!-- 错误状态 -->
+      <div id="feed-error" class="error-state" hidden>
+        <p id="feed-error-text">加载投稿失败，请检查网络后重试。</p>
+        <button type="button" id="retry-btn" class="btn">重新加载</button>
+      </div>
+
+      <!-- 无限滚动哨兵 -->
+      <div id="feed-sentinel" aria-hidden="true"></div>
+      <p id="feed-end" class="feed-end" hidden>已经到底啦 · 共 <span id="feed-count">0</span> 条投稿</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>内容须知：投稿内容不得包含违法、违规或侵权信息，违者可能被移除。匿名投稿受访问频率限制。</p>
+  </footer>
+
+  <!-- ============ 图片放大 dialog ============ -->
+  <dialog id="lightbox" closedby="any" aria-labelledby="lightbox-label">
+    <p id="lightbox-label" class="visually-hidden">图片放大查看，按 Esc 键或点击“关闭”按钮退出</p>
+    <figure class="lightbox__figure">
+      <img id="lightbox-img" alt="">
+      <figcaption id="lightbox-caption" class="lightbox__caption"></figcaption>
+    </figure>
+    <button type="button" id="lightbox-close" class="btn btn--primary">关闭</button>
+  </dialog>
+
+</body>
+</html>

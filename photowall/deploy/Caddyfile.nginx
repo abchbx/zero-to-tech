@@ -1,0 +1,49 @@
+# Caddyfile.nginx — 分支 A 备选子方案（用户已定 Caddy 接管，此文件降级为备选文档）
+#
+# 背景：目标机 113.47.10.241:80 已被 nginx/1.24.0 (Ubuntu) 占位页占用。
+# 主方案（用户已定）：Caddyfile.caddy —— Caddy 接管 80/443，停用 nginx 站点。
+# 本文件仅当需要保留 nginx 共存时手工选用：
+# ACME HTTP-01 需要 80 端口可达 /.well-known/acme-challenge/，
+# 因此须先在 nginx 加一条挑战转发（见下方 nginx 片段，人工确认后手工生效）：
+#
+#   location ^~ /.well-known/acme-challenge/ {
+#       proxy_pass http://127.0.0.1:2019;
+#   }
+#
+# __DOMAIN__ 由 deploy.sh --branch a --front nginx 替换。
+
+__DOMAIN__ {
+	# 仅 TLS；80 由 nginx 持有（HTTP→HTTPS 跳转由 nginx 侧做）
+	reverse_proxy 127.0.0.1:3000
+
+	# 安全响应头（与 plan.md §7 配套）
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy interest-cohort=()
+		Cross-Origin-Opener-Policy same-origin
+		# CSP 由应用下发最严格策略；此处仅兜底
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
+	# 限流兜底（应用层限流为主，Caddy 层为辅）
+	rate_limit {
+		zone static_v1 {
+			key {remote_host}
+			events 20
+			window 1m
+		}
+	}
+
+	log {
+		output file /var/log/photowall/caddy-access.log {
+			roll_size 50MiB
+			roll_keep 10
+		}
+		# 不记录请求体/查询串中的投稿内容；仅 method/path/status
+		format filter {
+			replace "{query}" "?"
+		}
+	}
+}
