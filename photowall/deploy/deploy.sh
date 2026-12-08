@@ -341,8 +341,13 @@ ensure_dirs_and_user() {
 # ----------------------------------------------------------------------------
 write_config() {
   # 无凭据类配置；仅运行参数，600 属主
+  # 监听绑定按分支（plan.md §8）：
+  #   分支 b（仅内网）→ 0.0.0.0：内网直连 3000（不做任何公网动作；公网暴露仍待闸门）
+  #   分支 a（公网入口）→ 127.0.0.1：仅 Caddy 反代可达，应用不直接对外
+  local bind
+  if [[ ${BRANCH} == "a" ]]; then bind="127.0.0.1"; else bind="0.0.0.0"; fi
   cat > "${ETC_DIR}/env" <<EOF
-PHOTOWALL_BIND=127.0.0.1
+PHOTOWALL_BIND=${bind}
 PHOTOWALL_PORT=3000
 PHOTOWALL_DATA_DIR=${DATA_DIR}
 PHOTOWALL_UPLOAD_MAX_MB=10

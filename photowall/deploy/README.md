@@ -26,7 +26,7 @@ push 模式仅在后续接入跳板/VPN 且完成 ssh 主机密钥带外核对�
 
 ## 3. 分支与公网闸门
 
-- `--branch b`（默认）：仅内网。应用只听 `127.0.0.1:3000`，**不装公网 Caddy、不动防火墙/安全组**。这是当前唯一可执行分支。
+- `--branch b`（默认）：仅内网。应用听 `0.0.0.0:3000`（**内网直连**，LAN 内任意机器可访问 `http://<目标机IP>:3000/`），**不装公网 Caddy、不动防火墙/安全组**。这是当前唯一可执行分支。
 - `--branch a`：公网入口。须 `--domain`，并**交互输入确认短语 `I-EXPOSE-PUBLIC`** 才能继续；云安全组/防火墙放行属云控制台人工动作，本脚本不触碰。
 
 ### 分支 A 的两个子方案（前端共存，r1 补充报告 12-08）
@@ -79,7 +79,7 @@ journalctl -u photowall -n 50
 
 ## 7. systemd 守护
 
-`photowall.service`：`Restart=always`、开机自启；`PHOTOWALL_BIND=127.0.0.1` 强制回环监听；systemd 沙箱加固（ProtectSystem=strict、CapabilityBoundingSet=、ReadWritePaths 仅数据目录）。
+`photowall.service`：`Restart=always`、开机自启；`PHOTOWALL_BIND` 由脚本按分支写入（分支 b=`0.0.0.0` 内网直连 / 分支 a=`127.0.0.1` 仅 Caddy 反代可达）；systemd 沙箱加固（ProtectSystem=strict、CapabilityBoundingSet=、ReadWritePaths 仅数据目录）。
 
 ## 8. 待人工确认（引用 plan.md §10）
 
