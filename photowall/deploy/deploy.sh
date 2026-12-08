@@ -134,7 +134,7 @@ check_node() {
   if command -v apt-get >/dev/null 2>&1; then
     ${SUDO} apt-get update -y
     ${SUDO} apt-get install -y curl ca-certificates gnupg
-    curl -fsSL https://deb.nodesource.com/setup_${NODE_MIN_MAJOR}.x | ${SUDO} -E bash -
+    curl -fsSL https://deb.nodesource.com/setup_${NODE_MIN_MAJOR}.x | ${SUDO} bash -
     ${SUDO} apt-get install -y nodejs
   elif command -v dnf >/dev/null 2>&1; then
     ${SUDO} dnf install -y dnf-plugins-core
