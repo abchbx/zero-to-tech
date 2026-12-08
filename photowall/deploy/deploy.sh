@@ -11,7 +11,7 @@
 #   目标机本地：          ./deploy.sh --mode local [--artifacts-dir <DIR>]
 #   控制面直推（备）：   ./deploy.sh --mode push --host <IP|user@IP> [--jump <跳板>] [--branch a|b]
 #
-# 分支：--branch b（默认，仅内网 127.0.0.1:3000，不做任何公网动作）
+# 分支：--branch b（默认，仅内网 0.0.0.0:3000 内网直连，不做任何公网动作）
 #        --branch a（公网入口：须交互输入确认短语，且需 --domain；仍不改云安全组/防火墙）
 #
 # 硬约束：密码仅交互提示输入（ssh/scp/sudo 原生提示，脚本不接触口令）；
@@ -74,7 +74,7 @@ usage() {
   push   控制面直推（备选）：打包 → scp → ssh 远程执行 local 模式；需主机可达
 
 分支:
-  b（默认）仅内网：应用只听 127.0.0.1:3000，不装公网 Caddy，不动防火墙/安全组
+  b（默认）仅内网：应用监听 0.0.0.0:3000（内网直连；不做任何公网动作），不装公网 Caddy，不动防火墙/安全组
   a     公网入口：须 --domain 且交互输入确认短语"I-EXPOSE-PUBLIC"；
         仍不触碰云安全组/防火墙（那是云控制台人工动作）
         --front caddy（用户已定：Caddy 接管 80/443，停 nginx 站点移 .bak）| nginx（备选共存）
@@ -426,7 +426,7 @@ setup_caddy() {
         die "分支 a 需要 Caddy，请人工安装后重跑"
       fi
     else
-      log "分支 b：Caddy 可选，跳过安装（应用仅 127.0.0.1:3000 可达）"
+      log "分支 b：Caddy 可选，跳过安装（应用监听 0.0.0.0:3000，仅内网可达）"
       return 0
     fi
   fi
@@ -511,7 +511,11 @@ main() {
   setup_caddy
 
   if verify_health; then
-    log "部署成功：分支 ${BRANCH}，应用监听 127.0.0.1:3000"
+    if [[ ${BRANCH} == "b" ]]; then
+      log "部署成功：分支 b，应用监听 0.0.0.0:3000（内网直连）"
+    else
+      log "部署成功：分支 a，应用监听 127.0.0.1:3000（仅 Caddy 反代可达）"
+    fi
     if [[ ${BRANCH} == "b" ]]; then
       log "分支 b：仅内网可达；公网暴露待人工确认（plan.md §8/§10 #3）"
     else

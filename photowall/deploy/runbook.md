@@ -1,6 +1,6 @@
 # runbook.md — 目标机执行手册（分支 b · 仅内网）
 
-> 适用：目标机 172.31.12.10（Ubuntu/Debian），root 或有 sudo 的账号。
+> 适用：目标机 172.31.12.10（Ubuntu/Debian），**root 账号**（脚本内 mkdir/useradd 不经 sudo 变量；非 root 须配置全量 NOPASSWD sudo）。
 > 本次执行目标 = **分支 b（仅内网）**：应用监听 `0.0.0.0:3000`（内网直连），不装公网 Caddy、不动防火墙/安全组。
 > 分支 A（公网暴露）闸门**不触发**：`--branch a` 需 `--domain` + 交互短语 `I-EXPOSE-PUBLIC`，本手册不涉及。
 
@@ -17,7 +17,7 @@ node -v 2>/dev/null || echo "无 Node"   # 有则期望 v22.x（脚本会自动�
 # 0.2 确认能访问公开仓库（国内网络可能受限——现在就试，别等部署到一半才发现）
 git ls-remote https://github.com/abchbx/zero-to-tech.git HEAD
 # 期望：输出一行 40 位 commit hash，如：
-# ecea4b2...refs/heads/master
+# 25e2a6b...refs/heads/master（v2 修复版；旧示例 ecea4b2 为 v1 产物）
 # 若超时/被墙：跳到 §6 失败处理，改走「人工中转」路径，不要硬等。
 ```
 
@@ -46,9 +46,20 @@ cd zero-to-tech/photowall/deploy
 **成功结尾**（看到这两行即完成）：
 
 ```
-[deploy] 部署成功：分支 b，应用监听 127.0.0.1:3000
+[deploy] 部署成功：分支 b，应用监听 0.0.0.0:3000（内网直连）
 [deploy] 分支 b：仅内网可达；公网暴露待人工确认（plan.md §8/§10 #3）
 ```
+
+### 1.5 v1 部署失败后重跑（已修复，直接重跑 §1）
+
+v1 部署在 14:06 死于 Node 安装阶段（root 模式下 nodesource 引导命令报 `-E` 参数错误）。该问题已由队长修复并推送到 GitHub（master `25e2a6b`），**无需任何手工清理，直接重跑 §1 一条命令即可**：
+
+- 脚本幂等：先备份（`/var/backups/photowall/<ts>/`）再变更；上次失败未切 `current`，重跑只会新增一个 release；
+- 若上次失败前已建了 `/opt/photowall/releases/<旧ts>` 目录，无害（`rm -rf` 后重建）；
+- 上次失败留下的 `/etc/photowall/env`、unit 等半成品会被本次完整覆盖；
+- 验证重跑成功：§2.1 healthz 200 + §2.2 active (running)。
+
+> 重跑前可选体检：`node -v`（若 v1 装了一半的 Node 残留导致 `node -v` 异常，先 `apt-get purge nodejs` 再重跑，脚本会干净重装 22 LTS）。
 
 ## 2. 部署后验证（期望输出逐条对照）
 
@@ -123,8 +134,11 @@ ls /var/backups/photowall/<ts>/          # db.tar.gz + uploads.tar.gz
 | 现象 | 处理 |
 |---|---|
 | `git ls-remote` 超时/被墙（GitHub 国内受限） | ① 控制面下载产物 tarball → 人工转到目标机 → `./deploy.sh --mode local --artifacts-dir <解压目录> --branch b`；② 或接入跳板/VPN 后走 `--mode push`（须先带外核对 ssh 主机密钥，D10 闸门） |
+| root 模式 nodesource 报 `-E` 参数错误（v1 旧版脚本） | 已修复（master `25e2a6b`）：`git pull`/`重新 clone` 拉到新版 deploy.sh 后直接重跑 §1，无需手工清理 |
 | Node 22 装不上（nodesource 不可达） | 人工装 Node 22 LTS（nodesource 或 nvm），重跑 §1（`--skip-node-install`） |
-| 健康检查失败已自动回滚 | 看 `journalctl -u photowall -n 50` 定位；常见：端口占用（`ss -ltnp \| grep 3000`）、数据目录权限（`ls -ld /var/lib/photowall`） |
+| `npm install` 编译原生模块失败（better-sqlite3） | `apt-get install -y build-essential python3` 后重跑 §1（幂等；多数情况有预编译二进制，仅源码编译时才需要） |
+| 健康检查失败已自动回滚 | 看 `journalctl -u photowall -n 50` 定位；常见：端口占用（`ss -ltnp \| grep 3000`，`kill <pid>` 后重跑）、数据目录权限（`ls -ld /var/lib/photowall`） |
+| 非 root 执行报 mkdir 权限拒绝 | 切 root；脚本内 mkdir/useradd 不经 sudo 变量，非 root 需全量 NOPASSWD sudo |
 | 分支 a 误触发 | 不会：本手册只用 `--branch b`；`--branch a` 无 `--domain` 会直接 die |
 
 ## 7. 凭据纪律（执行时须知）
