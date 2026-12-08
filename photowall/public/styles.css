@@ -1,53 +1,102 @@
 /* ============================================================
-   图文投稿墙 · styles.css
-   目标：Baseline 2024（仅使用 Baseline since ≤ 2024-06 的特性）
-   依据 Modern Web Guidance：forms / size-aware-styling /
-   skeleton / optimize-image-priority / motion /
-   animate-to-from-top-layer / scroll-entry-exit-effects /
-   same-document-transitions / accessibility / html / performance
+   图文投稿墙 · styles.css（v2 现代设计）
+   依据 Modern Web Guidance：dark-mode / color / visual-effects /
+   card / content-based-styling / brand-consistent-forms /
+   forms / accessibility / size-aware-styling / performance /
+   motion / scroll-entry-exit-effects / same-document-transitions
    ============================================================ */
 
+/* ---------- 设计令牌（light-dark + 媒体查询降级） ---------- */
 :root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --ink: #1c2430;
-  --ink-soft: #5b6673;
-  --line: #dfe3e8;
-  --accent: #2f6fed;
-  --accent-ink: #ffffff;
-  --danger: #c0392b;
-  --ok: #1e7d4f;
-  --radius: 12px;
-  --skeleton-tone: color-mix(in oklab, var(--ink) 12%, var(--surface));
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.08);
-  --focus-ring: 2px solid var(--accent);
-  --focus-offset: 2px;
+  /* 品牌色：渐变两端（浅色模式） */
+  --brand-a: oklch(58% 0.24 292);
+  --brand-b: oklch(62% 0.19 252);
+  --brand-c: oklch(70% 0.14 222);
+  /* 深色模式用更亮的品牌色，保证对比度 */
+  --brand-a-dark: oklch(78% 0.17 292);
+  --brand-b-dark: oklch(80% 0.14 252);
+  --brand-text: light-dark(white, oklch(18% 0.02 292));
+
+  /* 表面与文本 */
+  --bg: light-dark(oklch(98% 0.005 250), oklch(24% 0.02 264));
+  --surface: light-dark(oklch(100% 0 0), oklch(27% 0.02 264));
+  --surface-2: light-dark(oklch(97% 0.006 250), oklch(31% 0.02 264));
+  --ink: light-dark(oklch(28% 0.03 264), oklch(96% 0.005 264));
+  --ink-soft: light-dark(oklch(48% 0.03 264), oklch(78% 0.02 264));
+  --line: light-dark(oklch(90% 0.008 250), oklch(40% 0.02 264));
+  --ok: light-dark(oklch(55% 0.17 155), oklch(75% 0.15 155));
+  --err: light-dark(oklch(55% 0.2 25), oklch(75% 0.15 25));
+
+  /* 阴影（分层柔和景深） */
+  --shadow-1: light-dark(
+    0 1px 2px oklch(30% 0.03 264 / 0.06),
+    0 2px 6px oklch(30% 0.03 264 / 0.16)
+  );
+  --shadow-2: light-dark(
+    0 2px 4px oklch(30% 0.03 264 / 0.08),
+    0 8px 24px oklch(30% 0.03 264 / 0.14)
+  );
+
+  /* 动效 */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 200ms;
+
+  /* MANDATORY（dark-mode 指南）：根元素声明双色彩方案 */
+  color-scheme: light dark;
 }
 
+/* MANDATORY（dark-mode 指南）：light-dark() 不支持时的降级 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand-a: var(--brand-a-dark);
+    --brand-b: var(--brand-b-dark);
+  }
+}
+
+/* 渐变插值空间（visual-effects 指南：in oklab 默认） */
+:root {
+  --in-oklab: ;
+}
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+  }
+}
+
+/* ---------- 基础 ---------- */
 * { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+}
 
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  font-size: clamp(1rem, 0.96rem + 0.2vw, 1.125rem); /* clamp 字阶：最大 1.125× 最小 */
-  line-height: 1.6;
-  color: var(--ink);
   background: var(--bg);
+  color: var(--ink);
+  line-height: 1.6;
+  /* 装饰性渐变光斑（纯 CSS，无图片下载） */
+  background-image:
+    radial-gradient(60rem 40rem at 110% -10%, var(--brand-c) 0%, transparent 60%),
+    radial-gradient(50rem 36rem at -10% 0%, var(--brand-b) 0%, transparent 55%);
+  background-attachment: fixed;
+  min-height: 100dvh;
 }
 
-img { display: block; max-width: 100%; }
+/* 表单控件品牌色（brand-consistent-forms 指南） */
+form {
+  accent-color: var(--brand-a);
+}
 
-/* ---------- 焦点可见性：outline 优先，禁止 outline:none ---------- */
-:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
+/* ---------- 焦点可见（accessibility 指南） ---------- */
+:where(a, button, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand-a);
+  outline-offset: 2px;
   border-radius: 4px;
 }
 
-/* ---------- 视觉隐藏（clip-path 配方，可聚焦元素保持可达） ---------- */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -60,437 +109,613 @@ img { display: block; max-width: 100%; }
   border: 0;
 }
 
-/* ---------- 跳转链接 ---------- */
 .skip-link {
   position: absolute;
   left: 1rem;
-  top: -100rem;
+  top: -4rem;
   z-index: 100;
   padding: 0.75rem 1.25rem;
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-radius: var(--radius);
-  font-weight: 600;
-  transition: top 0.2s ease;
+  background: var(--brand-a);
+  color: var(--brand-text);
+  border-radius: 0 0 0.75rem 0.75rem;
+  transition: top var(--dur) var(--ease);
 }
-.skip-link:focus-visible { top: 1rem; }
+.skip-link:focus-visible {
+  top: 0;
+  outline-offset: -2px;
+}
 
-/* ---------- 页头 / 页脚 ---------- */
+/* ---------- 页头（渐变 hero） ---------- */
 .site-header {
-  padding: 2rem 1.25rem 1rem;
+  position: relative;
+  isolation: isolate;
+  padding: clamp(2.5rem, 6vw, 4.5rem) 1.25rem 2.25rem;
   text-align: center;
+  background:
+    linear-gradient(var(--in-oklab), var(--brand-a), var(--brand-b) 55%, var(--brand-c));
+  color: var(--brand-text);
+  overflow: hidden;
+}
+.site-header::before,
+.site-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(2.5rem);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.site-header::before {
+  width: 18rem;
+  height: 18rem;
+  top: -6rem;
+  left: -4rem;
+  background: light-dark(oklch(100% 0 0 / 0.35), oklch(78% 0.1 292 / 0.35));
+}
+.site-header::after {
+  width: 22rem;
+  height: 22rem;
+  bottom: -9rem;
+  right: -6rem;
+  background: light-dark(oklch(100% 0 0 / 0.25), oklch(78% 0.1 252 / 0.3));
 }
 .site-header h1 {
   margin: 0;
-  font-size: clamp(1.6rem, 1.3rem + 1.6vw, 2.4rem);
+  font-size: clamp(1.9rem, 4.5vw, 3rem);
   letter-spacing: 0.02em;
+  text-wrap: balance;
 }
 .site-subtitle {
-  margin: 0.35rem 0 0;
-  color: var(--ink-soft);
+  margin: 0.5rem 0 0;
+  font-size: clamp(0.95rem, 2vw, 1.1rem);
+  opacity: 0.92;
 }
 
-.site-footer {
-  padding: 2rem 1.25rem 3rem;
-  color: var(--ink-soft);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-/* ---------- 面板布局 ---------- */
+/* ---------- 布局 ---------- */
 main {
   max-width: 68rem;
   margin: 0 auto;
-  padding: 0 1.25rem 2rem;
+  padding: 1.5rem 1.25rem 3rem;
   display: grid;
-  gap: 1.5rem;
+  gap: 2rem;
 }
 
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 1.5rem;
+  border-radius: 1rem;
+  box-shadow: var(--shadow-1);
+  padding: clamp(1.25rem, 3vw, 2rem);
 }
-
-.panel h2 { margin: 0 0 0.5rem; font-size: 1.25rem; }
-.panel-hint { margin: 0 0 1.25rem; color: var(--ink-soft); font-size: 0.9375rem; }
-
-/* ---------- 表单 ---------- */
-.field { margin-bottom: 1.25rem; }
-
-.field label {
-  display: block;
-  margin-bottom: 0.4rem;
-  font-weight: 600;
-  font-size: 1rem;
+.panel > h2 {
+  margin: 0 0 0.25rem;
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
 }
-
-.field-help {
-  margin: 0.35rem 0 0;
+.panel-hint {
+  margin: 0 0 1.25rem;
   color: var(--ink-soft);
-  font-size: 0.875rem;
+  font-size: 0.9rem;
 }
 
+.site-footer {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 2.5rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* ---------- 表单（forms 指南） ---------- */
+.field {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 1.1rem;
+}
+.field label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.field-help {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
 .field-error {
-  margin: 0.35rem 0 0;
-  color: var(--danger);
-  font-size: 0.875rem;
+  margin: 0;
+  color: var(--err);
+  font-size: 0.85rem;
   font-weight: 600;
 }
-
-/* 表单控件：font:inherit；最小高度 48px（粗指针 52px） */
-input[type="text"],
-textarea,
-.progress,
-.btn {
-  font: inherit;
-  font-size: max(1rem, 1em);
-  min-height: 48px;
-}
-@media (pointer: coarse) {
-  input[type="text"],
-  textarea,
-  .btn { min-height: 52px; }
+.field-error::before {
+  content: "⚠ ";
 }
 
 input[type="text"],
 textarea {
-  width: 100%;
-  padding: 0.65rem 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
+  font: inherit;
+  font-size: max(1rem, 1em);
   color: var(--ink);
-  resize: vertical;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  min-height: 48px; /* 触控目标 ≥48px（52px @pointer:coarse） */
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  width: 100%;
 }
-
-textarea { min-height: 6.5rem; }
-
-/* 校验反馈：仅在交互后显示（配合 :user-invalid 与 JS 时机） */
-input[type="text"]:user-invalid,
-textarea:user-invalid,
-input[type="text"][aria-invalid="true"],
-textarea[aria-invalid="true"] {
-  border-color: var(--danger);
-  box-shadow: 0 0 0 3px rgb(192 57 43 / 0.15);
+textarea {
+  resize: vertical;
+  min-height: 6.5rem;
+  line-height: 1.55;
+}
+@media (pointer: coarse) {
+  input[type="text"],
+  textarea { min-height: 52px; }
+}
+input[type="text"]:hover,
+textarea:hover {
+  border-color: var(--ink-soft);
+}
+/* :user-invalid（forms 指南）+ aria-invalid 双通道 */
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+:user-invalid(input),
+:user-invalid(textarea) {
+  border-color: var(--err);
+  box-shadow: 0 0 0 3px oklch(55% 0.2 25 / 0.18);
 }
 
 .char-count {
-  margin: 0.35rem 0 0;
+  margin: 0;
   color: var(--ink-soft);
-  font-size: 0.8125rem;
+  font-size: 0.8rem;
   text-align: right;
 }
 
-/* ---------- 拖拽上传区 ---------- */
+/* 拖拽区（drag-and-drop 指南：label 关联隐藏 input） */
 .dropzone {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  min-height: 7rem;
-  padding: 1rem;
-  border: 2px dashed var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--ink-soft);
-  text-align: center;
+  gap: 0.5rem;
+  min-height: 9rem;
+  border: 2px dashed color-mix(in oklab, var(--brand-a) 55%, var(--line));
+  border-radius: 0.9rem;
+  background: var(--surface-2);
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  text-align: center;
+  padding: 1rem;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
 }
-.dropzone:hover { border-color: var(--accent); }
-/* 隐藏的文件输入保持可聚焦，焦点落到 label 上 */
-.dropzone:has(#post-file:focus-visible) {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgb(47 111 237 / 0.18);
+.dropzone__icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+.dropzone__text {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.dropzone:hover {
+  border-color: var(--brand-a);
+  background: color-mix(in oklab, var(--brand-a) 8%, var(--surface-2));
 }
 .dropzone.is-dragover {
-  border-color: var(--accent);
-  background: rgb(47 111 237 / 0.06);
+  border-color: var(--brand-a);
+  background: color-mix(in oklab, var(--brand-a) 14%, var(--surface-2));
+  transform: scale(1.01);
 }
-.dropzone__icon { font-size: 1.75rem; line-height: 1; }
-.dropzone__text { font-size: 0.9375rem; }
+/* 隐藏 file input 获得焦点时，把焦点环画在 dropzone 上（:has 指南） */
+.dropzone:has(#post-file:focus-visible) {
+  outline: 2px solid var(--brand-a);
+  outline-offset: 3px;
+}
 
-/* ---------- 预览 ---------- */
+/* 预览 */
 .preview {
   margin: 1rem 0 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
   padding: 0.75rem;
-  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface-2);
 }
-.preview__media {
-  position: relative;
-  border-radius: 8px;
-  overflow: hidden;
-}
-.preview__media img {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 8px;
+.preview img {
+  max-width: 100%;
+  max-height: 14rem;
+  border-radius: 0.6rem;
+  object-fit: contain;
 }
 .preview__name {
-  margin: 0.5rem 0 0;
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.85rem;
   color: var(--ink-soft);
-  font-size: 0.8125rem;
   word-break: break-all;
 }
 .preview__remove {
-  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.8rem;
+  min-height: 32px;
 }
 
-/* ---------- 按钮 ---------- */
-.btn {
-  display: inline-flex;
-  align-items: center;
+/* 按钮 */
+.form-actions {
+  display: flex;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.65rem 1.4rem;
+  margin-top: 1.25rem;
+}
+.btn {
+  font: inherit;
+  font-weight: 600;
+  min-height: 48px;
+  padding: 0.7rem 1.6rem;
   border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink);
+  border-radius: 999px;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
+    filter var(--dur) var(--ease);
 }
-.btn:hover { background: var(--bg); }
-.btn:active { transform: scale(0.98); }
-.btn[disabled] { opacity: 0.55; cursor: not-allowed; }
-
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
 .btn--primary {
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 600;
+  background: linear-gradient(var(--in-oklab), var(--brand-a), var(--brand-b));
+  color: var(--brand-text);
+  box-shadow: var(--shadow-1);
 }
-.btn--primary:hover { background: #2558c4; }
-
-.form-actions { margin-top: 1.5rem; }
-
-.form-status {
-  margin: 1rem 0 0;
-  min-height: 1.5rem;
-  font-weight: 600;
+.btn--primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: var(--shadow-2);
 }
-.form-status.is-ok { color: var(--ok); }
-.form-status.is-error { color: var(--danger); }
 
-/* ---------- 上传进度（progress 元素 + 自定义属性着色） ---------- */
-.progress {
+/* 上传进度（brand-consistent-forms：accent-color 着色） */
+progress.progress {
   width: 100%;
-  height: 0.75rem;
-  margin: 0.75rem 0 0;
+  height: 0.85rem;
   border: none;
   border-radius: 999px;
   overflow: hidden;
-  background: var(--line);
-}
-.progress[value] {
-  --brand-hue: 220;
-  accent-color: hsl(var(--brand-hue) 80% 50%);
+  margin: 0.9rem 0 0;
+  accent-color: var(--brand-a);
 }
 
-/* ---------- 投稿列表 / 卡片 ---------- */
+/* 表单状态（role=status 播报） */
+.form-status {
+  margin: 0.9rem 0 0;
+  text-align: center;
+  font-size: 0.95rem;
+  min-height: 1.4rem;
+}
+.form-status.is-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+.form-status.is-error {
+  color: var(--err);
+  font-weight: 600;
+}
+
+/* ---------- 投稿流 ---------- */
+.feed-status {
+  margin: 0 0 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  min-height: 1.35rem;
+}
+
 .post-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: 1rem;
+  /* 多列卡片流（css-layout：grid auto-fit 自适应列数） */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
 }
 
-/* 卡片自身作为容器查询容器（Baseline 2024，未支持浏览器忽略并保持默认堆叠布局） */
+/* 卡片（card 指南：媒体为首个子元素；content-based-styling：:has() 检测图片） */
 .post-card {
-  container-type: inline-size;
+  position: relative;
+  container-type: inline-size; /* size-aware-styling 指南 */
+  content-visibility: auto; /* performance 指南：离屏跳过渲染 */
+  contain-intrinsic-size: auto 20rem;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-1);
   overflow: hidden;
-  /* 离屏跳过布局/绘制占位（性能指南）；rem/lh 单位 */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 20rem;
+  transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.post-card:hover {
+  box-shadow: var(--shadow-2);
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--brand-a) 40%, var(--line));
 }
 
-.post-card__media {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  background: var(--bg);
-}
-.post-card__media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.post-card__body { padding: 1rem 1.15rem 1.15rem; }
-.post-card__title { margin: 0 0 0.35rem; font-size: 1.0625rem; }
-.post-card__text {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.post-card__meta {
-  margin: 0.75rem 0 0;
-  color: var(--ink-soft);
-  font-size: 0.8125rem;
-}
-
-/* 容器查询：宽卡片时图文并排（Baseline 2024）。不支持时保持默认堆叠。 */
-@container (min-width: 30rem) {
-  .post-card { display: grid; grid-template-columns: 10rem 1fr; }
-  .post-card__media { aspect-ratio: auto; height: 100%; }
-  .post-card__body { align-self: center; }
-}
-
-/* 无容器查询支持时的媒体查询降级（宽屏并排） */
-@media (min-width: 56rem) {
-  .post-card { display: grid; grid-template-columns: 10rem 1fr; }
-  .post-card__media { aspect-ratio: auto; height: 100%; }
-  .post-card__body { align-self: center; }
-}
-
-/* 卡片图片放大按钮（媒体区域整体可点） */
-.post-card__zoom {
+/* 媒体：img 直接作为卡片首个子元素（card 指南：不包 wrapper） */
+.post-card img.post-card__media {
   display: block;
   width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: zoom-in;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--surface-2);
 }
-.post-card__zoom:focus-visible {
-  outline-offset: -4px;
+/* 放大按钮：悬浮媒体上的独立原生控件（card 指南：交互保持原生） */
+.post-card__zoom {
+  position: absolute;
+  z-index: 1;
+  top: 0.6rem;
+  right: 0.6rem;
+  min-height: 32px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
+  color: var(--ink);
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: background var(--dur) var(--ease);
+}
+.post-card__zoom:hover {
+  background: color-mix(in oklab, var(--brand-a) 18%, var(--surface));
 }
 
-/* ---------- 骨架屏（真实元素占位；shape() 为 Baseline 2026，改用实心色块降级） ---------- */
+.post-card__body {
+  padding: 1rem 1.1rem 1.1rem;
+  display: grid;
+  gap: 0.45rem;
+}
+.post-card__title {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.post-card__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.post-card__meta {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+/* 图文并排（容器查询；无图卡片绝不预留媒体列） */
+@container (min-width: 34rem) {
+  .post-card:has(img.post-card__media) {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    align-items: start;
+  }
+  .post-card:has(img.post-card__media) img.post-card__media {
+    aspect-ratio: 1 / 1;
+    height: 100%;
+    min-height: 8rem;
+  }
+  .post-card:has(img.post-card__media) .post-card__body {
+    padding: 1rem 1.1rem;
+  }
+}
+/* content-based-styling 指南：:has() 不支持时的渲染期类降级 */
+@supports not selector(:has(*)) {
+  .post-card.has-media {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    align-items: start;
+  }
+  .post-card.has-media img.post-card__media {
+    aspect-ratio: 1 / 1;
+    height: 100%;
+    min-height: 8rem;
+  }
+}
+
+/* 滚动进入/退出动画（scroll-entry-exit-effects 指南） */
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .post-card {
+      animation-timeline: view();
+      animation-range: entry;
+      animation-duration: 420ms;
+      animation-timing-function: var(--ease);
+      animation-fill-mode: backwards;
+    }
+    @keyframes card-grow {
+      from {
+        opacity: 0;
+        scale: 0.96;
+      }
+      to {
+        opacity: 1;
+        scale: 1;
+      }
+    }
+    .post-card { animation-name: card-grow; }
+  }
+}
+
+/* 骨架屏（skeleton 指南：真实语义元素就地占位 + 容器外 role=status） */
+.skeleton-card {
+  box-shadow: none;
+  border-style: dashed;
+  pointer-events: none;
+}
 .skeleton {
-  background: var(--skeleton-tone);
-  border-radius: 8px;
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--ink) 9%, transparent);
 }
-.skeleton--title { min-block-size: 1.25lh; }
-.skeleton--text { min-block-size: 1lh; }
-.skeleton--media { aspect-ratio: 16 / 9; border-radius: var(--radius); }
-
-/* 微光动画：仅在用户未开启“减少动态效果”时 */
+.skeleton--media {
+  aspect-ratio: 16 / 10;
+}
+.skeleton--title {
+  min-block-size: 1.2lh;
+  block-size: 1.2lh;
+}
+.skeleton--text {
+  min-block-size: 3lh;
+}
 @media (prefers-reduced-motion: no-preference) {
   .skeleton {
     background-image: linear-gradient(
       110deg,
-      var(--skeleton-tone) 30%,
-      color-mix(in oklab, var(--skeleton-tone) 60%, #fff) 50%,
-      var(--skeleton-tone) 70%
+      transparent 20%,
+      color-mix(in oklab, var(--ink) 7%, transparent) 40%,
+      color-mix(in oklab, var(--ink) 12%, transparent) 50%,
+      color-mix(in oklab, var(--ink) 7%, transparent) 60%,
+      transparent 85%
     );
     background-size: 200% 100%;
     background-attachment: fixed;
     animation: skeleton-shimmer 1.8s linear infinite;
   }
+  @keyframes skeleton-shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
 }
-@keyframes skeleton-shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-
-/* ---------- 空状态 / 错误状态 ---------- */
-.empty-state,
-.error-state {
-  padding: 2rem 1rem;
-  text-align: center;
-  color: var(--ink-soft);
-}
-.error-state .btn { margin-top: 0.75rem; }
-
-.feed-status { margin: 0 0 1rem; min-height: 1.25rem; color: var(--ink-soft); font-size: 0.9375rem; }
-.feed-end { margin: 1rem 0 0; color: var(--ink-soft); font-size: 0.875rem; text-align: center; }
-
-/* ---------- 滚动进入/退出效果（Baseline 2026-10-27 → 渐进增强 + IO 降级） ---------- */
-@media (prefers-reduced-motion: no-preference) {
-  @supports ((animation-timeline: view()) and (animation-range: entry)) {
-    @keyframes card-grow { from { scale: 0.96; opacity: 0.4; } }
-    @keyframes card-shrink { to { scale: 0.96; opacity: 0.4; } }
-
-    .post-card {
-      animation: card-grow auto linear backwards, card-shrink auto linear forwards;
-      animation-timeline: view();
-      animation-range: entry, exit;
-    }
+@media (forced-colors: active) {
+  .skeleton {
+    forced-color-adjust: none;
+    background: GrayText;
   }
 }
 
-/* ---------- dialog 顶层层动画（Baseline 2024：display/opacity + allow-discrete） ---------- */
+/* 空状态 / 错误状态 */
+.empty-state,
+.error-state {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: 1rem;
+  color: var(--ink-soft);
+}
+.empty-state p,
+.error-state p {
+  margin: 0 0 1rem;
+}
+.error-state p {
+  color: var(--err);
+  font-weight: 600;
+}
+
+.feed-end {
+  margin: 1.25rem 0 0;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+#feed-sentinel {
+  display: block;
+  height: 1px;
+}
+
+/* ---------- 图片放大 dialog（dialog + animate-to-from-top-layer 指南） ---------- */
 dialog#lightbox {
   border: none;
-  border-radius: var(--radius);
+  border-radius: 1rem;
   padding: 0;
-  max-width: min(92vw, 56rem);
-  max-height: 88vh;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+  width: min(92vw, 56rem);
+  max-height: 90dvh;
+  display: grid;
+  place-content: center;
+  overflow: auto;
+  /* allow-discrete 必须独立声明（animate-to-from-top-layer 指南） */
   transition-property: display, opacity, overlay;
-  transition-duration: 0.2s;
-  transition-behavior: allow-discrete; /* 独立声明，禁止并入简写 */
+  transition-duration: 220ms;
+  transition-behavior: allow-discrete;
+  transition-timing-function: var(--ease);
 }
-dialog#lightbox[open] { opacity: 1; }
-dialog#lightbox:not([open]) { opacity: 0; }
-dialog#lightbox[open] {
-  @starting-style { opacity: 0; }
-}
-dialog#lightbox[data-closing] { opacity: 0; }
-
 dialog#lightbox::backdrop {
-  background: rgb(15 23 32 / 0.72);
-  transition: background-color 0.2s ease;
+  background: oklch(20% 0.02 264 / 0.72);
+  backdrop-filter: blur(3px);
+}
+dialog#lightbox[data-closing] {
+  opacity: 0;
+  scale: 0.985;
+  transition-property: opacity, scale, overlay;
+}
+dialog#lightbox:modal,
+dialog#lightbox::backdrop {
+  /* dialog 指南：MANDATORY 滚动隔离 */
+  overscroll-behavior: contain;
+}
+dialog#lightbox::backdrop {
+  overflow: hidden;
+}
+@starting-style {
+  dialog#lightbox[data-closing] {
+    /* 占位：数据属性仅用于退出态 */
+  }
+  dialog#lightbox:where(:open) {
+    opacity: 0;
+    scale: 0.97;
+  }
 }
 
-/* Chrome/Edge 的 :modal 选择器（其他浏览器忽略） */
-dialog:modal { overscroll-behavior: contain; }
-dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
-
-.lightbox__figure { margin: 0; }
+.lightbox__figure {
+  margin: 0;
+  padding: 0.5rem;
+  display: grid;
+  place-items: center;
+}
 .lightbox__figure img {
-  max-height: 76vh;
+  max-height: 74dvh;
   width: auto;
   max-width: 100%;
-  margin: 0 auto;
+  border-radius: 0.75rem;
   object-fit: contain;
 }
 .lightbox__caption {
-  margin: 0.75rem 1rem 1rem;
+  margin: 0 1rem 1rem;
   text-align: center;
   color: var(--ink-soft);
   font-size: 0.875rem;
   word-break: break-all;
 }
-.lightbox .btn {
+dialog#lightbox .btn {
   display: flex;
   margin: 0 auto 1.25rem;
 }
 
-/* ---------- View Transitions（提交成功时预览图 → 卡片图形变；渐进增强） ---------- */
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* ---------- View Transitions（same-document-transitions 指南） ---------- */
+::view-transition-old(new-post-img),
+::view-transition-new(new-post-img) {
+  animation: none;
+  mix-blend-mode: normal;
 }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) { animation: none !important; }
-}
-
-/* ---------- 减少动态效果：关闭动画并保留最终状态（禁止全局 duration:0.01ms） ---------- */
-@media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; background-image: none; }
-  .post-card { animation: none; }
-  dialog#lightbox { transition: none; }
-  .skip-link { transition: none; }
-  .dropzone,
-  .btn { transition: none; }
+::view-transition-new(new-post-img) {
+  animation-duration: 320ms;
 }
 
-/* ---------- 强制颜色模式：占位符保持自定义tone ---------- */
-@media (forced-colors: active) {
-  .skeleton { forced-color-adjust: none; }
+/* ---------- 减弱动效（motion 指南：保留终态；禁全局 duration hack） ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-name: none;
+    animation-duration: 1ms;
+    animation-iteration-count: 1;
+    transition-duration: 1ms;
+    scroll-behavior: auto;
+  }
+  /* 保留卡片可见终态（motion 指南：keep final state） */
+  .post-card {
+    opacity: 1;
+    scale: 1;
+  }
 }

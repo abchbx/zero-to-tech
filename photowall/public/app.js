@@ -136,7 +136,7 @@
       return false;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setFieldError(fileInput, errorEl, '图片太大，请选择小于 10 MB 的图片');
+      setFieldError(fileInput, errorEl, `图片太大（${(file.size / 1024 / 1024).toFixed(1)} MB），请选择小于 10 MB 的图片`);
       return false;
     }
     clearFieldError(fileInput, errorEl);
@@ -170,7 +170,6 @@
       t.className = 'skeleton skeleton--title';
       const x = document.createElement('p');
       x.className = 'skeleton skeleton--text';
-      x.style.blockSize = '3lh'; // 多行文本占位
       body.append(t, x);
       li.appendChild(body);
       frag.appendChild(li);
@@ -183,29 +182,30 @@
   }
 
   /* ---------- 卡片渲染（textContent 渲染，防注入双保险） ---------- */
-  function createCard(post, index) {
+  function createCard(post) {
     const li = document.createElement('li');
-    li.className = 'post-card';
+    // has-media：:has() 不支持时的渲染期降级类（content-based-styling 指南）
+    li.className = 'post-card' + (imageUrlOf(post) ? ' has-media' : '');
 
-    let media = null;
-    if (imageUrlOf(post)) {
-      media = document.createElement('div');
-      media.className = 'post-card__media';
-
+    const url = imageUrlOf(post);
+    if (url) {
+      // 媒体为卡片首个子元素（card 指南：不包 wrapper）
       const img = document.createElement('img');
+      img.className = 'post-card__media';
       img.loading = 'lazy'; // 视口外图片懒加载
-      img.src = imageUrlOf(post);
+      img.src = url;
       img.alt = post.title ? `${post.title} 的配图` : '投稿配图';
-      if (post.image.width) img.width = post.image.width;
-      if (post.image.height) img.height = post.image.height;
-      media.appendChild(img);
+      if (post.image && post.image.width) img.width = post.image.width;
+      if (post.image && post.image.height) img.height = post.image.height;
+      li.appendChild(img);
 
       const zoom = document.createElement('button');
       zoom.type = 'button';
       zoom.className = 'post-card__zoom';
       zoom.setAttribute('aria-label', '放大查看图片');
+      zoom.textContent = '放大';
       zoom.addEventListener('click', () => openLightbox(post));
-      media.appendChild(zoom);
+      li.appendChild(zoom);
     }
 
     const body = document.createElement('div');
@@ -228,14 +228,13 @@
     meta.textContent = formatDate(post.createdAt);
     body.appendChild(meta);
 
-    if (media) li.appendChild(media);
     li.appendChild(body);
     return li;
   }
 
   /* 追加帖子：分块渲染 + scheduler.yield() 避免长任务（INP） */
   async function appendCards(posts, { focusLast = false } = {}) {
-    const cards = posts.map((post, i) => createCard(post, i));
+    const cards = posts.map((post) => createCard(post));
     const CHUNK = 6;
     for (let i = 0; i < cards.length; i += CHUNK) {
       const frag = document.createDocumentFragment();
@@ -322,16 +321,22 @@
     feedEnd.hidden = !state.endReached;
   }
 
-  function errorMessage(err, fallback) {
+  function errorMessage(err, fallback, data) {
     const msg = String(err && err.message ? err.message : '');
+    const serverMsg = data && typeof data === 'object'
+      ? String(data.message || data.error || '')
+      : '';
+    const isRate = msg === 'http_429' || (err && err.status === 429);
+    if (isRate) {
+      const wait = err && err.retryAfter ? `（请等待 ${err.retryAfter} 秒）` : '';
+      return serverMsg ? serverMsg + wait : '投稿太频繁，请稍后再试。' + wait;
+    }
+    // 优先展示服务端返回的友好说明
+    if (serverMsg) return serverMsg;
     if (msg === 'http_400') return '请求内容不符合要求，请检查文字内容。';
-    if (msg === 'http_413') return '图片太大，请选择小于 10 MB 的图片。';
+    if (msg === 'http_413') return '服务器拒绝了该图片（可能过大），请压缩图片后重试。';
     if (msg === 'http_415') return '图片格式不支持，请使用 JPG / PNG / WebP / GIF。';
     if (msg === 'http_503') return '投稿墙暂时繁忙，请稍后再试。';
-    if (err && err.status === 429 && err.retryAfter) {
-      return `投稿太频繁，请等待 ${err.retryAfter} 秒后再试。`;
-    }
-    if (msg === 'http_429') return '投稿太频繁，请稍后再试。';
     if (msg === 'network' || err instanceof TypeError || msg.includes('fetch')) {
       return '网络连接失败，请检查网络后重试。';
     }
@@ -425,7 +430,7 @@
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setFieldError(fileInput, $('file-error'), '图片太大，请选择小于 10 MB 的图片');
+      setFieldError(fileInput, $('file-error'), `图片太大（${(file.size / 1024 / 1024).toFixed(1)} MB），请选择小于 10 MB 的图片`);
       return;
     }
     clearFieldError(fileInput, $('file-error'));
@@ -523,36 +528,43 @@
     xhr.open('POST', '/api/posts');
 
     xhr.upload.onprogress = (ev) => {
-      if (ev.lengthComputable) {
-        const pct = Math.round((ev.loaded / ev.total) * 100);
-        const bar = document.querySelector('.progress');
-        if (bar) bar.value = pct;
-        announce(formStatus, `正在上传图片… ${pct}%`);
-      }
+      if (!state.previewFile || !ev.lengthComputable) return;
+      const pct = Math.round((ev.loaded / ev.total) * 100);
+      const bar = document.querySelector('.progress');
+      if (bar) bar.value = pct;
+      announce(formStatus, `正在上传图片… ${pct}%`);
     };
 
     xhr.onload = () => {
       let data = null;
       try { data = JSON.parse(xhr.responseText); } catch (_) { /* ignore */ }
-      if (xhr.status === 200 && data && data.id !== undefined) {
+      const ok = (xhr.status === 200 || xhr.status === 201) && data && (
+        data.id !== undefined || (data.post && data.post.id !== undefined)
+      );
+      if (ok) {
         onSubmitSuccess(data);
       } else {
         const err = new Error(`http_${xhr.status}`);
         err.status = xhr.status;
         if (data && data.retryAfter) err.retryAfter = data.retryAfter;
-        onSubmitError(err);
+        onSubmitError(err, data);
       }
     };
 
     xhr.onerror = () => onSubmitError(new Error('network'));
     xhr.ontimeout = () => onSubmitError(new Error('network'));
 
-    const bar = document.createElement('progress');
-    bar.className = 'progress';
-    bar.value = 0;
-    bar.max = 100;
-    bar.setAttribute('aria-label', '上传进度');
-    formStatus.insertAdjacentElement('afterend', bar);
+    const bar = state.previewFile
+      ? (() => {
+          const b = document.createElement('progress');
+          b.className = 'progress';
+          b.value = 0;
+          b.max = 100;
+          b.setAttribute('aria-label', '上传进度');
+          formStatus.insertAdjacentElement('afterend', b);
+          return b;
+        })()
+      : null;
     if (state.previewFile) {
       fd.append('image', state.previewFile, state.previewFile.name);
     }
@@ -560,25 +572,27 @@
   });
 
   function onSubmitSuccess(data) {
-    const post = {
-      id: data.id,
-      title: data.title || '',
-      text: data.text || '',
-      createdAt: data.createdAt,
-      image: data.image || null,
+    // 兼容 {post:{...}} 与扁平两种响应形状
+    const post = data.post && typeof data.post === 'object' ? data.post : data;
+    const normalized = {
+      id: post.id,
+      title: post.title || '',
+      text: post.text || '',
+      createdAt: post.createdAt || Date.now(),
+      image: post.image || null,
     };
     const bar = document.querySelector('.progress');
     if (bar) bar.remove();
 
-    // View Transitions：预览图 → 新卡片图形（Baseline 2025-10-14，渐进增强）
-    const useVT = !!document.startViewTransition && state.previewUrl && post.image;
-    if (useVT) {
-      previewImg.style.viewTransitionName = 'new-post-img';
-    }
+    // View Transitions：新卡片图直接淡入（预览图已隐藏，VT root 交叉淡化由 CSS 抑制）
+    const useVT = !!document.startViewTransition && normalized.image;
     const update = () => {
-      state.posts.unshift(post);
-      const card = createCard(post, 0);
-      if (useVT) card.querySelector('img').style.viewTransitionName = 'new-post-img';
+      state.posts.unshift(normalized);
+      const card = createCard(normalized);
+      if (useVT) {
+        const img = card.querySelector('img');
+        if (img) img.style.viewTransitionName = 'new-post-img';
+      }
       postList.prepend(card);
       updateFeedMeta();
       feedEmpty.hidden = true;
@@ -587,7 +601,6 @@
     if (useVT) {
       const transition = document.startViewTransition(update);
       transition.finished.finally(() => {
-        previewImg.style.viewTransitionName = '';
         const imgs = postList.querySelectorAll('[style*="view-transition-name"]');
         imgs.forEach((el) => { el.style.viewTransitionName = ''; });
         cardFocus();
@@ -613,11 +626,11 @@
     }
   }
 
-  function onSubmitError(err) {
+  function onSubmitError(err, data) {
     const bar = document.querySelector('.progress');
     if (bar) bar.remove();
     submitBtn.disabled = false;
-    const msg = errorMessage(err, '投稿失败，请稍后再试。');
+    const msg = errorMessage(err, '投稿失败，请稍后再试。', data);
     formStatus.textContent = msg;
     formStatus.className = 'form-status is-error';
     announceCritical('投稿失败：' + msg);
